@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>專業咖啡杯測表 (Coffee Cupping)</title>
+    <style>
+        body { font-family: 'Helvetica Neue', Arial, sans-serif; background-color: #f9f6f0; color: #333; padding: 20px; }
+        .container { max-width: 600px; margin: 0 auto; background: #fff; padding: 30px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); }
+        h1 { text-align: center; color: #4a3b32; font-size: 24px; border-bottom: 2px solid #e0d8c8; padding-bottom: 10px; }
+        .form-group { margin-bottom: 20px; }
+        label { display: block; font-weight: bold; margin-bottom: 8px; color: #555; }
+        input[type="text"], input[type="date"], textarea { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
+        textarea { resize: vertical; height: 60px; }
+        .radio-group { display: flex; gap: 20px; }
+        .score-display { font-weight: bold; color: #d35400; font-size: 18px; margin-left: 10px; }
+        input[type="range"] { width: 80%; }
+        .section-title { background-color: #e0d8c8; padding: 8px; border-radius: 4px; font-weight: bold; margin-top: 30px; margin-bottom: 15px; }
+        .hint { font-size: 12px; color: #777; margin-bottom: 5px; }
+        button { background-color: #4a3b32; color: #fff; border: none; padding: 12px 20px; width: 100%; font-size: 16px; border-radius: 4px; cursor: pointer; transition: 0.3s; }
+        button:hover { background-color: #352a23; }
+        .loading { display: none; text-align: center; color: #666; margin-top: 10px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>杯測評分表 (Coffee Cupping)</h1>
+    <form id="cuppingForm">
+        
+        <div class="form-group">
+            <label>日期 (Date)</label>
+            <input type="date" id="date" required>
+        </div>
+        <div class="form-group">
+            <label>姓名 (Cupper Name)</label>
+            <input type="text" id="tester_name" placeholder="請輸入您的姓名" required>
+        </div>
+        <div class="form-group">
+            <label>品名 (Coffee Name)</label>
+            <input type="text" id="name" placeholder="請輸入咖啡名稱/批次" required>
+        </div>
+        <div class="form-group">
+            <label>冷熱 (Hot/Cold)</label>
+            <div class="radio-group">
+                <label><input type="radio" name="temp" value="熱 (HOT)" checked> 熱 (HOT)</label>
+                <label><input type="radio" name="temp" value="冷 (COLD)"> 冷 (COLD)</label>
+            </div>
+        </div>
+
+        <div id="evaluation-sections"></div>
+
+        <button type="submit" id="submitBtn">送出評分</button>
+        <div id="loading" class="loading">資料儲存中，請稍候...</div>
+    </form>
+</div>
+
+<script>
+    // 評分項目設定
+    const sections = [
+        { id: 'aroma', title: '1. 香氣 (Fragrance/Aroma)', hint: '乾香、濕香。常用詞彙：花香、果香、堅果、可可、焦糖、辛香料、土地感、煙燻味。' },
+        { id: 'flavor', title: '2. 風味 (Flavor)', hint: '咖啡入口後鼻腔後方嗅覺系統結合後的整體表現。常用詞彙：柑橘、莓果、核果、巧克力、茶感、蔗糖、藥草。' },
+        { id: 'acidity', title: '3. 酸質 (Acidity)', hint: '好的酸質應是明亮且令人愉悅的。形容詞：明亮、柔和、尖銳、中性、絲滑。' },
+        { id: 'body', title: '4. 醇厚度 (Body/Mouthfeel)', hint: '指液體在舌頭上的質地、重量感或觸感。形容詞：清爽、圓潤、厚實、黏稠、油順。' },
+        { id: 'aftertaste', title: '5. 餘韻 (Aftertaste)', hint: '咖啡吞下後留在口腔中的味道持久度與感受。形容詞：持久、乾淨、甘甜、苦澀、短促。' },
+        { id: 'balance', title: '6. 整體平衡感 (Balance)', hint: '酸、甜、苦與厚實度之間的和諧程度。' }
+    ];
+
+    const container = document.getElementById('evaluation-sections');
+
+    // 動態產生 HTML 表單欄位
+    sections.forEach(sec => {
+        container.innerHTML += `
+            <div class="section-title">${sec.title}</div>
+            <div class="hint">${sec.hint}</div>
+            <div class="form-group">
+                <label>分數 (0-10): <span id="${sec.id}_val" class="score-display">5</span></label>
+                <input type="range" id="${sec.id}_score" min="0" max="10" step="0.5" value="5" oninput="document.getElementById('${sec.id}_val').innerText = this.value">
+            </div>
+            <div class="form-group">
+                <input type="text" id="${sec.id}_notes" placeholder="評語/備註 (Comments/Notes)">
+            </div>
+        `;
+    });
+
+    // 預設填入今日日期
+    document.getElementById('date').valueAsDate = new Date();
+
+    // 處理表單送出
+    document.getElementById('cuppingForm').addEventListener('submit', function(e) {
+        e.preventDefault();
+        
+        const submitBtn = document.getElementById('submitBtn');
+        const loading = document.getElementById('loading');
+        submitBtn.style.display = 'none';
+        loading.style.display = 'block';
+
+        // 收集表單資料
+        const formData = {
+            date: document.getElementById('date').value,
+            tester_name: document.getElementById('tester_name').value, // <--- 新增收集姓名的值
+            name: document.getElementById('name').value,
+            temp: document.querySelector('input[name="temp"]:checked').value,
+            aroma_score: document.getElementById('aroma_score').value,
+            aroma_notes: document.getElementById('aroma_notes').value,
+            flavor_score: document.getElementById('flavor_score').value,
+            flavor_notes: document.getElementById('flavor_notes').value,
+            acidity_score: document.getElementById('acidity_score').value,
+            acidity_notes: document.getElementById('acidity_notes').value,
+            body_score: document.getElementById('body_score').value,
+            body_notes: document.getElementById('body_notes').value,
+            aftertaste_score: document.getElementById('aftertaste_score').value,
+            aftertaste_notes: document.getElementById('aftertaste_notes').value,
+            balance_score: document.getElementById('balance_score').value,
+            balance_notes: document.getElementById('balance_notes').value,
+        };
+
+        // ========== 請務必將下方的 URL 替換為你重新部署後的 GAS 網頁應用程式網址 ==========
+        const scriptURL = 'https://script.google.com/macros/s/AKfycbxuDO9ijpjEa_d0nH0jteO4LOvTme4GxT9vuwJaCdU1PQHqrH5lWFgxoOfHk8Yk9rsF7Q/exec';
+        // =================================================================================
+
+        fetch(scriptURL, {
+            method: 'POST',
+            body: JSON.stringify(formData),
+            headers: {
+                'Content-Type': 'text/plain;charset=utf-8',
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            alert('杯測紀錄已成功儲存！');
+            document.getElementById('cuppingForm').reset();
+            document.getElementById('date').valueAsDate = new Date(); // 重設日期
+            // 重設滑桿顯示數字
+            sections.forEach(sec => document.getElementById(`${sec.id}_val`).innerText = "5");
+        })
+        .catch(error => {
+            console.error('Error!', error.message);
+            alert('儲存失敗，請確認網路連線或設定。');
+        })
+        .finally(() => {
+            submitBtn.style.display = 'block';
+            loading.style.display = 'none';
+        });
+    });
+</script>
+
+</body>
+</html>
